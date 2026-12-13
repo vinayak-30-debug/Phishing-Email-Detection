@@ -58,13 +58,25 @@ html, body, [class*="css"] {
 }
 
 /* ── Glass card ── */
-.glass-card {
-    background: rgba(255,255,255,0.06);
-    border: 1px solid rgba(255,255,255,0.12);
-    border-radius: 16px;
-    padding: 2rem 2.2rem;
-    margin: 1.2rem 0;
-    backdrop-filter: blur(12px);
+.block-container {
+    max-width: 980px;
+    padding-top: 2rem;
+    padding-bottom: 3rem;
+}
+[data-testid="stTextArea"] textarea {
+    background: rgba(15, 18, 38, 0.72);
+    color: #f8fafc;
+    border: 1px solid rgba(167, 139, 250, 0.35);
+    border-radius: 12px;
+    line-height: 1.55;
+}
+[data-testid="stTextArea"] textarea:focus {
+    border-color: #a78bfa;
+    box-shadow: 0 0 0 1px #a78bfa;
+}
+[data-testid="stTextArea"] textarea::placeholder {
+    color: #94a3b8;
+    opacity: 1;
 }
 
 /* ── Result banners ── */
@@ -384,7 +396,6 @@ if model is None:
 # ──────────────────────────────────────────────────────────────────────────────
 # Input card
 # ──────────────────────────────────────────────────────────────────────────────
-st.markdown('<div class="glass-card">', unsafe_allow_html=True)
 st.markdown("#### 📧 Email Content")
 
 email_text = st.text_area(
@@ -403,7 +414,6 @@ with col_clear:
         st.session_state["email_input"] = ""
         st.rerun()
 
-st.markdown('</div>', unsafe_allow_html=True)
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Prediction
@@ -441,7 +451,6 @@ if analyse:
         st.markdown("<br>", unsafe_allow_html=True)
 
         # ── Confidence metrics ─────────────────────────────────────────────
-        st.markdown('<div class="glass-card">', unsafe_allow_html=True)
         st.markdown("#### 📊 Confidence Breakdown")
 
         c1, c2, c3 = st.columns(3)
@@ -452,10 +461,8 @@ if analyse:
         st.markdown('<p class="conf-label">Phishing risk meter</p>', unsafe_allow_html=True)
         st.progress(int(phish_prob))
 
-        st.markdown('</div>', unsafe_allow_html=True)
 
         # ── Keyword Heatmap ────────────────────────────────────────────────
-        st.markdown('<div class="glass-card">', unsafe_allow_html=True)
         st.markdown("#### 🔥 Keyword Heatmap")
         st.markdown(
             '<p style="color:#94a3b8;font-size:0.88rem;margin-top:-0.5rem">' 
@@ -551,12 +558,10 @@ if analyse:
         else:
             st.info("No keyword data available for this email.")
 
-        st.markdown('</div>', unsafe_allow_html=True)
 
         # ── URL Analysis ───────────────────────────────────────────────────
         urls = extract_urls(email_text)
 
-        st.markdown('<div class="glass-card">', unsafe_allow_html=True)
         st.markdown("#### 🔗 URL Analysis")
 
         if urls:
@@ -632,7 +637,6 @@ if analyse:
                 unsafe_allow_html=True,
             )
 
-        st.markdown('</div>', unsafe_allow_html=True)
 
         # ── Safety tips ────────────────────────────────────────────────────
         if prediction == 1:

@@ -39,7 +39,8 @@ def load_and_clean_dataset() -> pd.DataFrame:
     df.columns = ["email", "label"]
 
     df.dropna(inplace=True)
-    df.drop_duplicates(inplace=True)
+    df["email"] = df["email"].astype(str).str.strip()
+    df = df[df["email"].str.casefold().ne("empty") & df["email"].ne("")].copy()
 
     # ── Label mapping ────────────────────────────────────────────────────────
     # Strip whitespace first so "Safe Email " still maps correctly.
@@ -53,5 +54,18 @@ def load_and_clean_dataset() -> pd.DataFrame:
         print(f"⚠️  Dropped {rows_dropped} row(s) with unrecognised label values.")
 
     df["label"] = df["label"].astype(int)
+
+    # Keep identical email text in only one split. Conflicting labels cannot
+    # be resolved safely, so exclude those ambiguous examples first.
+    conflicting = df.groupby("email")["label"].transform("nunique").gt(1)
+    conflicting_groups = df.loc[conflicting, "email"].nunique()
+    if conflicting_groups:
+        print(f"Dropped {conflicting_groups:,} email(s) with conflicting labels.")
+        df = df.loc[~conflicting].copy()
+
+    duplicate_emails = int(df.duplicated(subset=["email"]).sum())
+    if duplicate_emails:
+        print(f"Removed {duplicate_emails:,} duplicate email row(s) before splitting.")
+        df.drop_duplicates(subset=["email"], keep="first", inplace=True)
 
     return df

@@ -3,6 +3,7 @@ import matplotlib.pyplot as plt
 
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.model_selection import train_test_split, StratifiedKFold, cross_val_score
+from sklearn.pipeline import make_pipeline
 from sklearn.naive_bayes import MultinomialNB
 from sklearn.linear_model import LogisticRegression
 from sklearn.ensemble import RandomForestClassifier
@@ -33,7 +34,7 @@ def main():
 
     print("Loading dataset…")
     df = load_and_clean_dataset()
-    print(f"Dataset Loaded Successfully!  ({len(df):,} rows)\n")
+    print(f"Dataset Loaded Successfully!  ({len(df):,} unique emails)\n")
 
     # ======================================
     # Features & Labels
@@ -41,22 +42,6 @@ def main():
 
     X = df["email"]
     y = df["label"]
-
-    # ======================================
-    # TF-IDF Vectorization
-    # ======================================
-
-    vectorizer = TfidfVectorizer(
-        stop_words="english",
-        max_features=10000,     # More features for better coverage
-        ngram_range=(1, 2),     # Unigrams + bigrams (e.g. "click here", "verify account")
-        sublinear_tf=True       # Log-scale TF to reduce impact of very frequent terms
-    )
-
-    X = vectorizer.fit_transform(X)
-
-    print("TF-IDF Vectorization Completed!")
-    print("Feature Matrix Shape:", X.shape)
 
     # ======================================
     # Train / Test Split
@@ -72,18 +57,19 @@ def main():
 
     print(f"\nTraining Samples : {X_train.shape[0]:,}")
     print(f"Testing  Samples : {X_test.shape[0]:,}")
+    print("TF-IDF vocabulary is learned from training data only.")
 
     # ======================================
     # Machine Learning Models
     # ======================================
 
-    models = {
+    classifiers = {
         "Multinomial Naive Bayes": MultinomialNB(),
         "Logistic Regression":     LogisticRegression(max_iter=1000),
         "Random Forest":           RandomForestClassifier(n_estimators=100, random_state=42),
     }
 
-    best_model = None
+    best_pipeline = None
     best_f1    = 0
 
     accuracies = {}
@@ -94,22 +80,34 @@ def main():
 
     print("\n========== MODEL EVALUATION ==========\n")
 
-    for name, model in models.items():
+    for name, classifier in classifiers.items():
+
+        pipeline = make_pipeline(
+            TfidfVectorizer(
+                stop_words="english",
+                max_features=10000,
+                ngram_range=(1, 2),
+                sublinear_tf=True,
+            ),
+            classifier,
+        )
 
         print("=" * 60)
         print(f"Training: {name}")
 
         # ── Cross-Validation (on full data, before the hold-out test) ─────────
-        cv_f1 = cross_val_score(model, X, y, cv=cv, scoring="f1_weighted", n_jobs=-1)
+        cv_f1 = cross_val_score(
+            pipeline, X_train, y_train, cv=cv, scoring="f1_weighted", n_jobs=-1
+        )
         print(f"CV F1 (5-fold) : {cv_f1.mean():.4f} ± {cv_f1.std():.4f}")
 
         # ── Hold-out Evaluation ───────────────────────────────────────────────
-        model.fit(X_train, y_train)
-        y_pred = model.predict(X_test)
+        pipeline.fit(X_train, y_train)
+        y_pred = pipeline.predict(X_test)
 
         accuracy = accuracy_score(y_test, y_pred)
         f1       = f1_score(y_test, y_pred, average="weighted")
-        auc      = roc_auc_score(y_test, model.predict_proba(X_test)[:, 1])
+        auc      = roc_auc_score(y_test, pipeline.predict_proba(X_test)[:, 1])
 
         accuracies[name] = accuracy
         f1_scores[name]  = f1
@@ -127,10 +125,10 @@ def main():
         # Select best model by F1 — robust against class imbalance
         if f1 > best_f1:
             best_f1    = f1
-            best_model = model
+            best_pipeline = pipeline
 
     print("\n" + "=" * 60)
-    print(f"Best Model     : {best_model.__class__.__name__}")
+    print(f"Best Model     : {best_pipeline.steps[-1][1].__class__.__name__}")
     print(f"Best F1 Score  : {best_f1:.4f}")
 
     # ======================================
@@ -140,8 +138,8 @@ def main():
     MODEL_DIR.mkdir(exist_ok=True)
     SCREENSHOTS_DIR.mkdir(exist_ok=True)
 
-    joblib.dump(best_model, MODEL_PATH)
-    joblib.dump(vectorizer, VECTORIZER_PATH)
+    joblib.dump(best_pipeline.steps[-1][1], MODEL_PATH)
+    joblib.dump(best_pipeline.steps[0][1], VECTORIZER_PATH)
 
     print("\nModel and Vectorizer saved successfully!")
 
@@ -149,7 +147,7 @@ def main():
     # Confusion Matrix Plot
     # ======================================
 
-    y_pred = best_model.predict(X_test)
+    y_pred = best_pipeline.predict(X_test)
 
     disp = ConfusionMatrixDisplay.from_predictions(
         y_test,
