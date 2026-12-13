@@ -56,6 +56,7 @@ The project was developed as part of the **Thiranex Cybersecurity Internship** t
 - Matplotlib
 - Seaborn
 - Joblib
+- Streamlit
 
 ---
 
@@ -75,6 +76,7 @@ Phishing-Email-Detection/
 │   ├── confusion_matrix.png
 │   └── model_comparison.png
 │
+├── app.py                    ← Streamlit web interface
 ├── utils/                    ← shared utilities
 │   ├── __init__.py
 │   ├── paths.py              ← central path configuration
@@ -126,7 +128,7 @@ pip install -r requirements.txt
 
 ## 📁 Dataset
 
-This project uses the **Phishing Email Dataset**, containing both legitimate and phishing emails for binary classification.
+This project uses the **Phishing Email Dataset**, containing legitimate and phishing email text. The source CSV has 18,650 rows. During loading, the project removes missing or invalid records, strips email text, excludes placeholder text (`empty`), removes duplicate email texts, and drops any email text associated with conflicting labels. In the current dataset, this leaves 17,521 unique emails (10,978 safe and 6,543 phishing).
 
 Columns:
 
@@ -141,6 +143,12 @@ A Streamlit web app is included for browser-based predictions.
 
 ```bash
 streamlit run app.py
+```
+
+On Windows, using the included virtual environment:
+
+```powershell
+.\venv\Scripts\python.exe -m streamlit run app.py
 ```
 
 Features:
@@ -158,15 +166,23 @@ Features:
 python train_model.py
 ```
 
+On Windows, using the included virtual environment:
+
+```powershell
+.\venv\Scripts\python.exe train_model.py
+```
+
 The script will:
 
-- Load and clean the dataset
-- Convert text into TF-IDF features
-- Train multiple ML models
-- Evaluate each model
-- Select the best model
-- Save the trained model
-- Generate evaluation graphs
+- Clean and deduplicate email text before creating the hold-out split
+- Split the emails into training and test sets
+- Fit TF-IDF inside each cross-validation fold and on the training set only, avoiding vocabulary leakage from the test set
+- Compare Multinomial Naive Bayes, Logistic Regression, and Random Forest using weighted F1
+- Report accuracy, weighted F1, ROC-AUC, precision, recall, and confusion matrices
+- Save the best classifier and its training-fitted vectorizer
+- Generate updated evaluation graphs in `screenshots/`
+
+Cross-validation runs on the training partition. Exact repeated email text is deduplicated; near-duplicate messages are not currently detected. Run training again after updating the code to regenerate metrics, model files, and charts.
 
 ---
 
@@ -209,42 +225,13 @@ Output
 - Multinomial Naive Bayes
 - Random Forest Classifier
 
-The best-performing model is automatically selected based on accuracy.
+The best-performing model is selected by weighted F1 score, which accounts for both classes and their precision/recall balance.
 
 ---
 
 ## 📈 Model Performance
 
-**Best Model**
-
-```
-Logistic Regression
-```
-
-**Accuracy**
-
-```
-97.69%
-```
-
-**Training Samples**
-
-```
-14030
-```
-
-**Testing Samples**
-
-```
-3508
-```
-
-Example Confusion Matrix
-
-```
-[[2148   65]
- [  41 1254]]
-```
+Run `python train_model.py` to generate current metrics. The values previously listed here came from an older split and training procedure, so they have been removed. The latest run prints the results in the terminal and updates the charts below.
 
 ---
 
@@ -300,11 +287,6 @@ Through this project, I learned:
 
 ---
 
-## ⚠️ Disclaimer
-
-This project is developed solely for educational and research purposes as part of the Thiranex Cybersecurity Internship.
-
----
 
 ## 👨‍💻 Author
 
